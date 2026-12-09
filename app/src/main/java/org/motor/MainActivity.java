@@ -3,6 +3,7 @@ package org.motor;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.media.SoundPool;
@@ -50,7 +51,7 @@ public class MainActivity extends AppCompatActivity {
     private int screenWidth;
     private int screenHeight;
     private float laneWidth;
-    private int playerLane = 1; // 0 = kiri, 1 = tengah, 2 = kanan
+    private int playerLane = 1;
     private float playerY;
     private float stopLineY;
 
@@ -69,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
     private int lives = 3;
     private boolean isGameOver = false;
 
-    // audio 2: suara motor (mediaplayer, pitch naik saat ngegas, default saat diam)
+    // audio 2: suara motor (mediaplayer)
     private MediaPlayer motorPlayer;
     private int motorResId = 0;
 
@@ -115,7 +116,6 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // 1. area jalan
         roadContainer = new FrameLayout(this);
         roadContainer.setBackgroundColor(Color.parseColor("#23272E"));
         roadContainer.setLayoutParams(new FrameLayout.LayoutParams(
@@ -127,10 +127,9 @@ public class MainActivity extends AppCompatActivity {
         addLaneDivider(laneWidth);
         addLaneDivider(laneWidth * 2f);
 
-        // garis marka berhenti lampu lalu lintas
         stopLineView = new View(this);
         stopLineView.setBackgroundColor(Color.parseColor("#CCFFFFFF"));
-        stopLineView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        disableAccessibility(stopLineView);
         FrameLayout.LayoutParams stopParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dpToPx(6)
@@ -139,7 +138,6 @@ public class MainActivity extends AppCompatActivity {
         stopLineView.setLayoutParams(stopParams);
         roadContainer.addView(stopLineView);
 
-        // 2. motor pemain
         int bikeWidth = (int) (laneWidth * 0.55f);
         int bikeHeight = dpToPx(92);
         playerY = screenHeight - dpToPx(270);
@@ -152,7 +150,6 @@ public class MainActivity extends AppCompatActivity {
         playerBike.setLayoutParams(playerParams);
         roadContainer.addView(playerBike);
 
-        // 3. kendaraan/rintangan lain di jalan
         obstacleView = new View(this);
         obstacleView.setBackground(createRoundedRect("#FF5252", 16f));
         obstacleView.setContentDescription("kendaraan di depan");
@@ -160,14 +157,12 @@ public class MainActivity extends AppCompatActivity {
         obstacleView.setLayoutParams(obsParams);
         roadContainer.addView(obstacleView);
 
-        // 4. hud status berkendara, lampu lalu lintas, skor, nyawa
         hudText = new TextView(this);
         hudText.setTextColor(Color.WHITE);
         hudText.setTextSize(17f);
         hudText.setBackgroundColor(Color.parseColor("#CC000000"));
         int pad = dpToPx(12);
         hudText.setPadding(pad, pad, pad, pad);
-        hudText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         FrameLayout.LayoutParams hudParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -176,7 +171,6 @@ public class MainActivity extends AppCompatActivity {
         hudText.setLayoutParams(hudParams);
         root.addView(hudText);
 
-        // 5. panel kontrol bawah (kiri, rem, gas, kanan)
         LinearLayout controlPanel = new LinearLayout(this);
         controlPanel.setOrientation(LinearLayout.VERTICAL);
         controlPanel.setGravity(Gravity.CENTER);
@@ -195,16 +189,26 @@ public class MainActivity extends AppCompatActivity {
         leftBtn = new Button(this);
         leftBtn.setText("kiri");
         leftBtn.setTextSize(16f);
-        leftBtn.setMinHeight(dpToPx(52));
+        leftBtn.setMinimumHeight(dpToPx(52));
         leftBtn.setContentDescription("belok ke jalur kiri");
-        leftBtn.setOnClickListener(v -> moveLane(-1));
+        leftBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                moveLane(-1);
+            }
+        });
 
         rightBtn = new Button(this);
         rightBtn.setText("kanan");
         rightBtn.setTextSize(16f);
-        rightBtn.setMinHeight(dpToPx(52));
+        rightBtn.setMinimumHeight(dpToPx(52));
         rightBtn.setContentDescription("belok ke jalur kanan");
-        rightBtn.setOnClickListener(v -> moveLane(1));
+        rightBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                moveLane(1);
+            }
+        });
 
         LinearLayout.LayoutParams steerParams = new LinearLayout.LayoutParams(
                 dpToPx(130),
@@ -224,47 +228,53 @@ public class MainActivity extends AppCompatActivity {
         brakeBtn = new Button(this);
         brakeBtn.setText("rem");
         brakeBtn.setTextSize(16f);
-        brakeBtn.setMinHeight(dpToPx(52));
+        brakeBtn.setMinimumHeight(dpToPx(52));
         brakeBtn.setContentDescription("tekan dan tahan untuk mengerem");
-        brakeBtn.setOnTouchListener((v, event) -> {
-            if (isGameOver) return false;
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                isBrakePressed = true;
-                isGasPressed = false;
-                setMotorPitch(PITCH_DEFAULT);
-                playRemSound();
-                announce("mengerem");
-                return true;
-            } else if (event.getAction() == MotionEvent.ACTION_UP
-                    || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                isBrakePressed = false;
-                v.performClick();
-                return true;
+        brakeBtn.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (isGameOver) return false;
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    isBrakePressed = true;
+                    isGasPressed = false;
+                    setMotorPitch(PITCH_DEFAULT);
+                    playRemSound();
+                    announce("mengerem");
+                    return true;
+                } else if (event.getAction() == MotionEvent.ACTION_UP
+                        || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                    isBrakePressed = false;
+                    v.performClick();
+                    return true;
+                }
+                return false;
             }
-            return false;
         });
 
         gasBtn = new Button(this);
         gasBtn.setText("gas");
         gasBtn.setTextSize(16f);
-        gasBtn.setMinHeight(dpToPx(52));
+        gasBtn.setMinimumHeight(dpToPx(52));
         gasBtn.setContentDescription("tekan dan tahan untuk menambah gas");
-        gasBtn.setOnTouchListener((v, event) -> {
-            if (isGameOver) return false;
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                isGasPressed = true;
-                isBrakePressed = false;
-                setMotorPitch(PITCH_GAS_UP);
-                announce("gas naik");
-                return true;
-            } else if (event.getAction() == MotionEvent.ACTION_UP
-                    || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                isGasPressed = false;
-                setMotorPitch(PITCH_DEFAULT);
-                v.performClick();
-                return true;
+        gasBtn.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (isGameOver) return false;
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    isGasPressed = true;
+                    isBrakePressed = false;
+                    setMotorPitch(PITCH_GAS_UP);
+                    announce("gas naik");
+                    return true;
+                } else if (event.getAction() == MotionEvent.ACTION_UP
+                        || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                    isGasPressed = false;
+                    setMotorPitch(PITCH_DEFAULT);
+                    v.performClick();
+                    return true;
+                }
+                return false;
             }
-            return false;
         });
 
         LinearLayout.LayoutParams pedalParams = new LinearLayout.LayoutParams(
@@ -282,11 +292,10 @@ public class MainActivity extends AppCompatActivity {
         controlPanel.addView(pedalRow);
         root.addView(controlPanel);
 
-        // 6. tombol restart saat game over
         restartButton = new Button(this);
         restartButton.setText("main lagi");
         restartButton.setTextSize(18f);
-        restartButton.setMinHeight(dpToPx(56));
+        restartButton.setMinimumHeight(dpToPx(56));
         restartButton.setContentDescription("main lagi setelah game over");
         restartButton.setVisibility(View.GONE);
         FrameLayout.LayoutParams restartParams = new FrameLayout.LayoutParams(
@@ -295,16 +304,27 @@ public class MainActivity extends AppCompatActivity {
         );
         restartParams.gravity = Gravity.CENTER;
         restartButton.setLayoutParams(restartParams);
-        restartButton.setOnClickListener(v -> resetGame());
+        restartButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                resetGame();
+            }
+        });
         root.addView(restartButton);
 
         setContentView(root);
     }
 
+    private void disableAccessibility(View view) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+    }
+
     private void addLaneDivider(float xPos) {
         View line = new View(this);
         line.setBackgroundColor(Color.parseColor("#66FFFFFF"));
-        line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        disableAccessibility(line);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 dpToPx(4),
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -348,11 +368,11 @@ public class MainActivity extends AppCompatActivity {
 
         int nextState = trafficLightState;
         if (trafficLightState == 0 && elapsed >= 5000L) {
-            nextState = 1; // hijau -> kuning
+            nextState = 1;
         } else if (trafficLightState == 1 && elapsed >= 2000L) {
-            nextState = 2; // kuning -> merah
+            nextState = 2;
         } else if (trafficLightState == 2 && elapsed >= 4500L) {
-            nextState = 0; // merah -> hijau
+            nextState = 0;
         }
 
         if (nextState != trafficLightState) {
@@ -375,7 +395,6 @@ public class MainActivity extends AppCompatActivity {
     private void updateGame() {
         updateTrafficLight();
 
-        // atur kecepatan motor: ngegas mempercepat, ngerem menghentikan, diam membuat kecepatan 0
         if (isBrakePressed) {
             speed = Math.max(0f, speed - 1.4f);
         } else if (isGasPressed) {
@@ -384,7 +403,6 @@ public class MainActivity extends AppCompatActivity {
             speed = Math.max(0f, speed - 0.35f);
         }
 
-        // cek pelanggaran menerobos lampu merah saat melewati garis marka
         if (trafficLightState == 2 && speed > 4f && !redLightViolationCharged) {
             float obsCenterY = obstacleY + (obstacleView.getLayoutParams().height / 2f);
             if (obsCenterY >= stopLineY && obsCenterY <= stopLineY + 80f) {
@@ -487,20 +505,27 @@ public class MainActivity extends AppCompatActivity {
         hudText.setText("lampu: " + lightLabel + " | kecepatan: " + kmh + " km/j\nskor: " + score + " | nyawa: " + lives + status);
     }
 
+    @SuppressWarnings("deprecation")
     private void initAudio() {
-        AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            sfxPool = new SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(attrs)
+                    .build();
+        } else {
+            sfxPool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
+        }
 
-        sfxPool = new SoundPool.Builder()
-                .setMaxStreams(4)
-                .setAudioAttributes(attrs)
-                .build();
-
-        sfxPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
-            if (status == 0) {
-                sfxLoaded = true;
+        sfxPool.setOnLoadCompleteListener(new SoundPool.OnLoadCompleteListener() {
+            @Override
+            public void onLoadComplete(SoundPool pool, int sampleId, int status) {
+                if (status == 0) {
+                    sfxLoaded = true;
+                }
             }
         });
 
