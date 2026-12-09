@@ -19,6 +19,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -62,9 +63,11 @@ public class MainActivity extends AppCompatActivity {
 
     // Audio 1: suara motor (loop saat balapan)
     private MediaPlayer motorPlayer;
+    private int motorResId = 0;
 
     // Audio 2 & Audio 3: SFX lewat SoundPool
     private SoundPool soundPool;
+    private boolean soundPoolLoaded = false;
     private int sfxGameOver = 0; // Audio 2
     private int sfxTombol = 0;   // Audio 3
 
@@ -87,8 +90,8 @@ public class MainActivity extends AppCompatActivity {
         screenHeight = metrics.heightPixels;
         laneWidth = screenWidth / (float) LANE_COUNT;
 
-        initAudio();
         buildUI();
+        initAudio();
         resetGame();
     }
 
@@ -262,7 +265,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateGame() {
-        // Saat GAS ditekan, rintangan melaju lebih cepat; saat dilepas, melambat/berhenti datar
         float targetSpeed = isGasPressed ? (baseSpeed * 2.2f) : (baseSpeed * 0.2f);
         currentSpeed += (targetSpeed - currentSpeed) * 0.25f;
 
@@ -335,59 +337,97 @@ public class MainActivity extends AppCompatActivity {
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
+
         soundPool = new SoundPool.Builder()
                 .setMaxStreams(6)
                 .setAudioAttributes(attrs)
                 .build();
 
-        // Audio 1: suara motor
-        int motorRes = getResources().getIdentifier("audio_motor", "raw", getPackageName());
-        if (motorRes != 0) {
-            motorPlayer = MediaPlayer.create(this, motorRes);
-            if (motorPlayer != null) {
-                motorPlayer.setLooping(true);
-                motorPlayer.setVolume(0.75f, 0.75f);
+        soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
+            if (status == 0) {
+                soundPoolLoaded = true;
             }
+        });
+
+        motorResId = getResources().getIdentifier("audio_motor", "raw", getPackageName());
+        int gameOverRes = getResources().getIdentifier("audio_gameover", "raw", getPackageName());
+        int tombolRes = getResources().getIdentifier("audio_tombol", "raw", getPackageName());
+
+        if (motorResId == 0 || gameOverRes == 0 || tombolRes == 0) {
+            Toast.makeText(
+                    this,
+                    "Cek res/raw: pastikan audio_motor, audio_gameover, audio_tombol ada",
+                    Toast.LENGTH_LONG
+            ).show();
         }
 
-        // Audio 2: game over
-        int gameOverRes = getResources().getIdentifier("audio_gameover", "raw", getPackageName());
+        if (motorResId != 0) {
+            prepareMotorPlayer();
+        }
         if (gameOverRes != 0) {
             sfxGameOver = soundPool.load(this, gameOverRes, 1);
         }
-
-        // Audio 3: setiap tombol ditekan
-        int tombolRes = getResources().getIdentifier("audio_tombol", "raw", getPackageName());
         if (tombolRes != 0) {
             sfxTombol = soundPool.load(this, tombolRes, 1);
+        }
+    }
+
+    private void prepareMotorPlayer() {
+        if (motorResId == 0) return;
+        if (motorPlayer != null) {
+            motorPlayer.release();
+            motorPlayer = null;
+        }
+        motorPlayer = MediaPlayer.create(this, motorResId);
+        if (motorPlayer != null) {
+            motorPlayer.setLooping(true);
+            motorPlayer.setVolume(0.8f, 0.8f);
         }
     }
 
     private void setMotorPitch(float pitch) {
         if (motorPlayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                boolean wasPlaying = motorPlayer.isPlaying();
-                PlaybackParams params = motorPlayer.getPlaybackParams();
-                params.setPitch(pitch);
-                motorPlayer.setPlaybackParams(params);
-                if (!wasPlaying && !isGameOver) {
+                if (!motorPlayer.isPlaying() && !isGameOver) {
                     motorPlayer.start();
                 }
+                PlaybackParams params = new PlaybackParams();
+                params.setPitch(pitch);
+                params.setSpeed(1.0f);
+                motorPlayer.setPlaybackParams(params);
             } catch (Exception ignored) {
             }
         }
     }
 
     private void startMotorSound() {
-        if (motorPlayer != null && !motorPlayer.isPlaying()) {
-            motorPlayer.seekTo(0);
-            motorPlayer.start();
+        if (motorResId == 0) return;
+        if (motorPlayer == null) {
+            prepareMotorPlayer();
+        }
+        if (motorPlayer != null) {
+            try {
+                if (!motorPlayer.isPlaying()) {
+                    motorPlayer.seekTo(0);
+                    motorPlayer.start();
+                }
+            } catch (Exception e) {
+                prepareMotorPlayer();
+                if (motorPlayer != null) {
+                    motorPlayer.start();
+                }
+            }
         }
     }
 
     private void stopMotorSound() {
-        if (motorPlayer != null && motorPlayer.isPlaying()) {
-            motorPlayer.pause();
+        if (motorPlayer != null) {
+            try {
+                if (motorPlayer.isPlaying()) {
+                    motorPlayer.pause();
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -396,8 +436,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void playSfx(int soundId) {
-        if (soundPool != null && soundId != 0) {
-            soundPool.play(soundId, 0.9f, 0.9f, 1, 0, 1.0f);
+        if (soundPool != null && soundPoolLoaded && soundId != 0) {
+            soundPool.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f);
         }
     }
 
