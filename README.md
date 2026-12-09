@@ -1,2 +1,3 @@
-# hinode-takaici
-Workspace build APK oleh Lucky APK Builder (GitHub Actions)
+# Aplikasi Sayamotor balap
+
+Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.
