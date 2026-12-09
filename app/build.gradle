@@ -7,7 +7,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.moto.takaici"
+        applicationId "com.lucky.motorsimulasia.dbji"
         minSdk 24
         targetSdk 34
         versionCode 1
