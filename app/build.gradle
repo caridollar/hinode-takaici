@@ -3,11 +3,11 @@
             }
 
             android {
-                namespace 'org.motor'
+                namespace 'com.motor'
                 compileSdk 34
 
                 defaultConfig {
-                    applicationId "com.lucky.motorsimulasi.i69r"
+                    applicationId "com.motor"
                     minSdk 24
                     targetSdk 34
                     versionCode 1

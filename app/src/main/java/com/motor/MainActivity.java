@@ -1,4 +1,4 @@
-package org.motor;
+package com.motor;
 
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
