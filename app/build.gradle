@@ -3,11 +3,11 @@
             }
 
             android {
-                namespace 'com.takaici'
+                namespace 'org.motor'
                 compileSdk 34
 
                 defaultConfig {
-                    applicationId "com.takaici"
+                    applicationId "com.lucky.motor.n87f"
                     minSdk 24
                     targetSdk 34
                     versionCode 1
@@ -489,15 +489,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         gameHandler.removeCallbacks(gameLoopRunnable);
         if (soundPool != null) {
-            soundPool.release();
-            soundPool = null;
-        }
-        if (motorPlayer != null) {
-            motorPlayer.release();
-            motorPlayer = null;
-        }
-    }
-}"
+   v. 2"
                 }
 
                 buildTypes {
