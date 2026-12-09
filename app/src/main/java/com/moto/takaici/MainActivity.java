@@ -1,4 +1,4 @@
-package com.motor;
+package com.moto.takaici;
 
 import android.graphics.Color;
             import android.os.Bundle;
@@ -8,6 +8,7 @@ import android.graphics.Color;
             import android.widget.TextView;
             import android.widget.Toast;
             import androidx.appcompat.app.AppCompatActivity;
+import android.media.MediaPlayer;
 
             public class MainActivity extends AppCompatActivity {
                 @Override
@@ -27,12 +28,16 @@ import android.graphics.Color;
                     title.setPadding(0, 0, 0, 32);
                     root.addView(title);
 
-                    Button btnAction = new Button(this);
-btnAction.setText("Klik Saya");
-btnAction.setOnClickListener(v ->
-    Toast.makeText(this, "Halo dari Lucky APK Builder!", Toast.LENGTH_SHORT).show()
-);
-root.addView(btnAction);
+                    Button btnPlay = new Button(this);
+btnPlay.setText("Putar Audio (lv_0_20261123150234)");
+btnPlay.setOnClickListener(v -> {
+    MediaPlayer mp = MediaPlayer.create(this, R.raw.lv_0_20261123150234);
+    if (mp != null) {
+        mp.setOnCompletionListener(MediaPlayer::release);
+        mp.start();
+    }
+});
+root.addView(btnPlay);
 
                     setContentView(root);
                 }
