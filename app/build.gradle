@@ -7,7 +7,7 @@
                 compileSdk 34
 
                 defaultConfig {
-                    applicationId "com.lucky.motor.n87f"
+                    applicationId "com.lucky.motorsimulasi.jdmd"
                     minSdk 24
                     targetSdk 34
                     versionCode 1
