@@ -3,11 +3,11 @@
             }
 
             android {
-                namespace 'com.moto.takaici'
+                namespace 'org.sambal.ayam'
                 compileSdk 34
 
                 defaultConfig {
-                    applicationId "com.lucky.motorsimulasia.dbji"
+                    applicationId "org.sambal.ayam"
                     minSdk 24
                     targetSdk 34
                     versionCode 1

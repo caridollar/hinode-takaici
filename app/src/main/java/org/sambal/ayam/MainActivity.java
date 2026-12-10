@@ -1,4 +1,4 @@
-package com.moto.takaici;
+package org.sambal.ayam;
 
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
